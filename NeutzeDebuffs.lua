@@ -1,8 +1,10 @@
 -- Neutze's Debuffs (warriors): with Neutze's Glow, Thunder Clap, Sunder Armor and Demoralizing Shout glow golden on
 -- your bar when your hostile target doesn't have that debuff (Sunder Armor: fewer than the stacks you set, default 5).
 -- Only spells you know, only on a living enemy you can attack. Settings for all characters: NeutzePantryDB.debuffs.
--- The Forever client can hide auras from add-ons in combat. If it does for the target, nothing glows and you get one
--- chat line saying so.
+-- The Forever client can hide auras from add-ons in combat. Then it tracks your own casts instead: the combat log
+-- (applied, refreshed, removed, missed) where the client allows it, else your successful casts on the target, each
+-- with the debuff's time (learned from what the target showed out of combat), per target. Others' Thunder Clap or
+-- Sunder Armor can't be seen that way.
 local BF = NeutzePantry
 if not BF or not BF.Needs or not BF.Needs("Neutze's Debuffs", 2) then return end
 if select(2, UnitClass("player")) ~= "WARRIOR" then return end
@@ -43,14 +45,54 @@ local function TargetDebuffs()
   return out
 end
 
+-- ---------- our own record, for when the client hides the target's debuffs ----------
+-- mine[guid][key] = { exp = GetTime() when it runs out, n = stacks }. dur[key]: the time seen on a target (account-wide).
+local mine = {}
+local DEFAULT_DUR = { tclap = 14, sunder = 30, demo = 30 }
+local function Dur(key)
+  local d = DB()
+  d.dur = d.dur or {}
+  return d.dur[key] or DEFAULT_DUR[key]
+end
+local byName = {}
+for _, sp in ipairs(LIST) do byName[sp.spell] = sp end
+local function Applied(guid, sp, stack)
+  if not guid then return end
+  mine[guid] = mine[guid] or {}
+  local e = mine[guid][sp.key] or { n = 0 }
+  if GetTime() > (e.exp or 0) then e.n = 0 end
+  e.exp = GetTime() + Dur(sp.key)
+  e.n = stack or (sp.stacks and math.min(5, e.n + 1)) or 1
+  mine[guid][sp.key] = e
+  C_Timer.After(Dur(sp.key) + 0.1, function() G.Refresh() end)   -- glow again the moment it runs out
+end
+local function Removed(guid, sp) if guid and mine[guid] then mine[guid][sp.key] = nil end end
+
 local told = false
 local function Check()
   local d, keys = DB(), {}
   if not UnitExists("target") or UnitIsDeadOrGhost("target") or not UnitCanAttack("player", "target") then return keys end
   local ok, deb = pcall(TargetDebuffs)
-  if not ok or not deb then
-    if not told then told = true; P("the game hides your target's debuffs from add-ons right now, so Thunder Clap, Sunder Armor and Demoralizing Shout can't glow.") end
-    return keys
+  local guid = UnitGUID("target")
+  if ok and deb and not InCombatLockdown() then         -- readable: learn how long each debuff lasts
+    d.dur = d.dur or {}
+    for i = 1, 40 do
+      local a = C_UnitAuras and C_UnitAuras.GetDebuffDataByIndex and C_UnitAuras.GetDebuffDataByIndex("target", i)
+      if not a then break end
+      local sp = byName[a.name]
+      if sp and a.duration and a.duration > 0 and (a.sourceUnit == "player" or a.isFromPlayerOrPlayerPet) then
+        d.dur[sp.key] = a.duration
+      end
+    end
+  end
+  if not ok or not deb then                              -- hidden: use our own record of this target
+    if not told then told = true; P("the game hides your target's debuffs in combat; Debuffs follows your own Thunder Clap, Sunder Armor and Demoralizing Shout instead.") end
+    deb = {}
+    local m = guid and mine[guid]
+    for _, sp in ipairs(LIST) do
+      local e = m and m[sp.key]
+      if e and GetTime() < e.exp then deb[sp.aura] = e.n end
+    end
   end
   for _, s in ipairs(LIST) do
     if d[s.key] and GetSpellInfo(s.spell) then
@@ -60,6 +102,44 @@ local function Check()
   end
   return keys
 end
+
+-- Your casts: the combat log where the client gives it, else the spell you cast on your target.
+local clog = CreateFrame("Frame")
+local logWorks = false
+pcall(clog.RegisterEvent, clog, "COMBAT_LOG_EVENT_UNFILTERED")
+clog:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+clog:RegisterEvent("PLAYER_REGEN_ENABLED")
+clog:SetScript("OnEvent", function(_, e, unit, _, spellID)
+  if e == "PLAYER_REGEN_ENABLED" then wipe(mine); return end          -- a new fight starts clean
+  if e == "UNIT_SPELLCAST_SUCCEEDED" then
+    if unit ~= "player" or logWorks then return end
+    local name = spellID and GetSpellInfo(spellID)
+    local sp = name and byName[name]
+    if not sp then return end
+    Applied(UnitGUID("target"), sp)
+    if sp.key == "tclap" or sp.key == "demo" then          -- hits everyone around you: the mouseover too
+      if UnitExists("mouseover") and UnitCanAttack("player", "mouseover") then Applied(UnitGUID("mouseover"), sp) end
+    end
+    G.Refresh()
+    return
+  end
+  if not CombatLogGetCurrentEventInfo then return end
+  local handled = pcall(function()                  -- the client may hand add-ons hidden values: then stop using it
+    local _, sub, _, src, _, _, _, dst, _, _, _, _, spell, _, _, amount = CombatLogGetCurrentEventInfo()
+    if sub == "UNIT_DIED" then mine[dst] = nil; logWorks = true; return end
+    if src ~= UnitGUID("player") then return end
+    logWorks = true
+    local sp = byName[spell]
+    if not sp then return end
+    if sub == "SPELL_AURA_APPLIED" or sub == "SPELL_AURA_REFRESH" then
+      Applied(dst, sp, sp.stacks and (mine[dst] and mine[dst][sp.key] and mine[dst][sp.key].n or 1) or 1)
+    elseif sub == "SPELL_AURA_APPLIED_DOSE" then Applied(dst, sp, type(amount) == "number" and amount or nil)
+    elseif sub == "SPELL_AURA_REMOVED" then Removed(dst, sp)
+    else return end
+    G.Refresh()
+  end)
+  if not handled then logWorks = false; clog:UnregisterEvent("COMBAT_LOG_EVENT_UNFILTERED") end
+end)
 table.insert(G.buffChecks, Check)
 if G.AddSwitch then
   for i, sp in ipairs(LIST) do
