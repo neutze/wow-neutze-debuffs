@@ -68,25 +68,30 @@ local function Applied(guid, sp, stack)
 end
 local function Removed(guid, sp) if guid and mine[guid] then mine[guid][sp.key] = nil end end
 
-local told = false
+-- In combat the game does not expose the target's debuffs to add-ons, and trying makes it complain ("not exposed",
+-- Johannes 2026-11-28). So in combat the target is never read: the glow follows your own casts on it (below).
+-- Out of combat the target is read normally, and how long each debuff lasts is learned from it.
 local function Check()
   local d, keys = DB(), {}
   if not UnitExists("target") or UnitIsDeadOrGhost("target") or not UnitCanAttack("player", "target") then return keys end
-  local ok, deb = pcall(TargetDebuffs)
   local guid = UnitGUID("target")
-  if ok and deb and not InCombatLockdown() then         -- readable: learn how long each debuff lasts
-    d.dur = d.dur or {}
-    for i = 1, 40 do
-      local a = C_UnitAuras and C_UnitAuras.GetDebuffDataByIndex and C_UnitAuras.GetDebuffDataByIndex("target", i)
-      if not a then break end
-      local sp = byName[a.name]
-      if sp and a.duration and a.duration > 0 and (a.sourceUnit == "player" or a.isFromPlayerOrPlayerPet) then
-        d.dur[sp.key] = a.duration
+  local deb
+  if not InCombatLockdown() then
+    local ok, got = pcall(TargetDebuffs)
+    if ok and got then
+      deb = got
+      d.dur = d.dur or {}
+      for i = 1, 40 do
+        local a = C_UnitAuras and C_UnitAuras.GetDebuffDataByIndex and C_UnitAuras.GetDebuffDataByIndex("target", i)
+        if not a then break end
+        local sp = byName[a.name]
+        if sp and a.duration and a.duration > 0 and (a.sourceUnit == "player" or a.isFromPlayerOrPlayerPet) then
+          d.dur[sp.key] = a.duration
+        end
       end
     end
   end
-  if not ok or not deb then                              -- hidden: use our own record of this target
-    if not told then told = true; P("the game hides your target's debuffs in combat; Debuffs follows your own Thunder Clap, Sunder Armor and Demoralizing Shout instead.") end
+  if not deb then                                        -- in combat (or unreadable): our own record of this target
     deb = {}
     local m = guid and mine[guid]
     for _, sp in ipairs(LIST) do
@@ -102,6 +107,7 @@ local function Check()
   end
   return keys
 end
+BF.DebuffsCheck = Check
 
 -- Your casts: the combat log where the client gives it, else the spell you cast on your target.
 local clog = CreateFrame("Frame")
@@ -112,10 +118,10 @@ clog:RegisterEvent("PLAYER_REGEN_ENABLED")
 clog:SetScript("OnEvent", function(_, e, unit, _, spellID)
   if e == "PLAYER_REGEN_ENABLED" then wipe(mine); return end          -- a new fight starts clean
   if e == "UNIT_SPELLCAST_SUCCEEDED" then
-    if unit ~= "player" or logWorks then return end
+    if unit ~= "player" then return end
     local name = spellID and GetSpellInfo(spellID)
     local sp = name and byName[name]
-    if not sp then return end
+    if not sp or (logWorks and sp.stacks) then return end
     Applied(UnitGUID("target"), sp)
     if sp.key == "tclap" or sp.key == "demo" then          -- hits everyone around you: the mouseover too
       if UnitExists("mouseover") and UnitCanAttack("player", "mouseover") then Applied(UnitGUID("mouseover"), sp) end
@@ -157,6 +163,22 @@ ev:SetScript("OnEvent", function(_, e, unit)
   queued = true
   C_Timer.After(0.2, function() queued = false; G.Refresh() end)
 end)
+
+-- /np debuffs: what Debuffs thinks right now
+BF.commands = BF.commands or {}
+BF.commands.debuffs = function()
+  local guid = UnitGUID("target")
+  P("Debuffs: target " .. (UnitName("target") or "none") .. (InCombatLockdown() and ", in combat (following your own casts)" or ", out of combat (reading the target)")
+    .. (logWorks and ", combat log in use" or ", using your casts"))
+  local m = guid and mine[guid] or {}
+  for _, sp in ipairs(LIST) do
+    local e = m[sp.key]
+    P(string.format("  %s: %s, known %s, glow %s", sp.spell, e and GetTime() < e.exp and string.format("%d stack(s), %.0fs left", e.n, e.exp - GetTime()) or "not recorded",
+      GetSpellInfo(sp.spell) and "yes" or "no", DB()[sp.key] and "on" or "off"))
+  end
+  local keys = Check()
+  P("  glowing now: " .. (#keys > 0 and table.concat(keys, ", ") or "nothing"))
+end
 
 -- ---------- options page ----------
 local SEC = { group = "selfbuffs", display = 9, order = 99, page = "Debuffs", title = "Debuffs on your target (warriors)" }
