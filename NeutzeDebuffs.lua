@@ -95,6 +95,7 @@ SEC.custom = function(p, h)
     cb:SetScript("OnClick", function(self) d[s.key] = self:GetChecked() and true or false; G.Refresh() end)
     local fs = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     fs:SetPoint("LEFT", cb, "RIGHT", 2, 0); fs:SetText(s.spell .. (s.stacks and ": until it has" or ""))
+    if BF.Native then BF.Native(cb, fs) end
     if s.stacks then
       local box = CreateFrame("EditBox", nil, p, "InputBoxTemplate")
       box:SetSize(24, 20); box:SetAutoFocus(false); box:SetNumeric(true); box:SetMaxLetters(1)
