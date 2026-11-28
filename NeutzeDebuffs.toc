@@ -1,0 +1,12 @@
+## Interface: 16001, 11509
+## Title: Neutze's Debuffs
+## Notes: Warriors: Thunder Clap, Sunder Armor (until 5 stacks) and Demoralizing Shout glow golden on your bar when your enemy target doesn't have them. Needs Neutze's Core and Glow. /np
+## Author: Johannes (written with Claude)
+## Version: 0.0.1
+## IconTexture: Interface\Icons\Ability_Warrior_Sunder
+## Category: Combat
+## Group: NeutzePantry
+## Dependencies: NeutzePantry, NeutzeGlow
+## X-Part-Of: Neutze's
+
+NeutzeDebuffs.lua
