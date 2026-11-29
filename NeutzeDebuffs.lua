@@ -112,7 +112,7 @@ BF.DebuffsCheck = Check
 -- Your casts: the combat log where the client gives it, else the spell you cast on your target.
 local clog = CreateFrame("Frame")
 local logWorks = false
-pcall(clog.RegisterEvent, clog, "COMBAT_LOG_EVENT_UNFILTERED")
+-- No COMBAT_LOG_EVENT_UNFILTERED: Forever forbids it for add-ons (even inside pcall it reports an error).
 clog:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 clog:RegisterEvent("PLAYER_REGEN_ENABLED")
 clog:SetScript("OnEvent", function(_, e, unit, _, spellID)
