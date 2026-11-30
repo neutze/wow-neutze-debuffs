@@ -4,7 +4,7 @@
 ## Author: Johannes (written with Claude)
 ## Version: 0.1.0
 ## IconTexture: Interface\Icons\Ability_Warrior_Sunder
-## Category: Combat
+## Category: Neutze's
 ## Group: NeutzePantry
 ## Dependencies: NeutzePantry, NeutzeGlow
 ## X-Part-Of: Neutze's

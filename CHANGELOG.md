@@ -1,6 +1,8 @@
 # Changelog
 
-## v0.1.0 — 2026-11-28
+## v0.1.0 — 2026-11-30
+- By default only on elites, bosses and players (a switch turns it on for every enemy).
+- Every Neutze add-on now sits in one group and one category (**Neutze's**) in the AddOns list.
 - First release as its own add-on (before, part of the Neutze's Pantry download).
 - In combat the target is no longer read (the game does not expose its debuffs then and complained): the glow follows your own Thunder Clap, Sunder Armor and Demoralizing Shout. `/np debuffs` shows what it tracks.
 - Debuffs: when the client hides your target's debuffs in combat, it follows your own Thunder Clap, Sunder Armor (stacks) and Demoralizing Shout per target instead: from the combat log where the client gives it, else from your casts on the target, with the debuff's time learned out of combat.

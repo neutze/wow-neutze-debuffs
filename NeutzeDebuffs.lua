@@ -71,9 +71,18 @@ local function Removed(guid, sp) if guid and mine[guid] then mine[guid][sp.key] 
 -- In combat the game does not expose the target's debuffs to add-ons, and trying makes it complain ("not exposed",
 -- Johannes 2026-11-28). So in combat the target is never read: the glow follows your own casts on it (below).
 -- Out of combat the target is read normally, and how long each debuff lasts is learned from it.
+-- Worth it: by default only elites, bosses and players (review 2026-11-29: Sunder x5 on every wolf is noise).
+-- d.targets = "all" glows on any enemy.
+local function Worth(d)
+  if d.targets == "all" or UnitIsPlayer("target") then return true end
+  if UnitLevel("target") == -1 then return true end
+  local c = UnitClassification and UnitClassification("target")
+  return c == "elite" or c == "rareelite" or c == "worldboss"
+end
 local function Check()
   local d, keys = DB(), {}
   if not UnitExists("target") or UnitIsDeadOrGhost("target") or not UnitCanAttack("player", "target") then return keys end
+  if not Worth(d) then return keys end
   local guid = UnitGUID("target")
   local deb
   if not InCombatLockdown() then
@@ -210,7 +219,16 @@ SEC.custom = function(p, h)
     end
     prev = cb
   end
-  SEC.height = 30 + #LIST * 26
+  local ecb = CreateFrame("CheckButton", nil, p, "UICheckButtonTemplate")
+  ecb:SetSize(24, 24); ecb:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -8)
+  if type(ecb.text) == "table" and ecb.text.SetText then ecb.text:SetText("") end
+  ecb:SetChecked(d.targets ~= "all")
+  ecb:SetScript("OnClick", function(self) d.targets = self:GetChecked() and "elite" or "all"; G.Refresh() end)
+  local efs = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  efs:SetPoint("LEFT", ecb, "RIGHT", 2, 0); efs:SetText("Only on elites, bosses and players (off: on every enemy)")
+  if BF.Native then BF.Native(ecb, efs) end
+  prev = ecb
+  SEC.height = 60 + #LIST * 26
   return prev
 end
 BF.RegisterSection(SEC)
