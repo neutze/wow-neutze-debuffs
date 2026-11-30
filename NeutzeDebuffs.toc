@@ -8,5 +8,7 @@
 ## Group: NeutzePantry
 ## Dependencies: NeutzePantry, NeutzeGlow
 ## X-Part-Of: Neutze's
+## X-Website: https://github.com/neutze/wow-neutze-debuffs
+## X-License: MIT
 
 NeutzeDebuffs.lua
