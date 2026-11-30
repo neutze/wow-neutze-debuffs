@@ -11,7 +11,7 @@ if select(2, UnitClass("player")) ~= "WARRIOR" then return end
 local G = BF.Glow
 if not (G and G.buffChecks) then return end
 local GetSpellInfo = BF.API.GetSpellInfo
-local P = BF.Print
+local P = BF.Printer("Neutze's Debuffs")
 
 local LIST = {
   { key = "tclap",  spell = "Thunder Clap",        aura = "thunder clap" },
@@ -134,44 +134,23 @@ local function Check()
 end
 BF.DebuffsCheck = Check
 
--- Your casts: the combat log where the client gives it, else the spell you cast on your target.
+-- Your casts: the spell you cast on your target. No COMBAT_LOG_EVENT_UNFILTERED: Forever forbids it for add-ons
+-- (even inside pcall it reports an error).
 local clog = CreateFrame("Frame")
-local logWorks = false
--- No COMBAT_LOG_EVENT_UNFILTERED: Forever forbids it for add-ons (even inside pcall it reports an error).
 clog:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 clog:RegisterEvent("PLAYER_REGEN_ENABLED")
 clog:SetScript("OnEvent", function(_, e, unit, _, spellID)
   if e == "PLAYER_REGEN_ENABLED" then wipe(mine); return end          -- a new fight starts clean
-  if e == "UNIT_SPELLCAST_SUCCEEDED" then
-    if unit ~= "player" then return end
-    local name = spellID and GetSpellInfo(spellID)
-    local sp = name and byName[name]
-    if not sp or (logWorks and sp.stacks) then return end
-    Applied(UnitGUID("target"), sp)
-    if sp.key == "tclap" or sp.key == "demo" then          -- hits everyone around you: the mouseover too
-      local mo = UnitExists("mouseover") and UnitCanAttack("player", "mouseover") and Key(UnitGUID("mouseover"))
-      if mo and mo ~= SECRET then Applied(mo, sp) end   -- a hidden mouseover GUID would land on the target's record
-    end
-    G.Refresh()
-    return
+  if unit ~= "player" or BF.Secret(spellID) then return end
+  local name = spellID and GetSpellInfo(spellID)
+  local sp = not BF.Secret(name) and name and byName[name]
+  if not sp then return end
+  Applied(UnitGUID("target"), sp)
+  if sp.key == "tclap" or sp.key == "demo" then          -- hits everyone around you: the mouseover too
+    local mo = UnitExists("mouseover") and UnitCanAttack("player", "mouseover") and Key(UnitGUID("mouseover"))
+    if mo and mo ~= SECRET then Applied(mo, sp) end   -- a hidden mouseover GUID would land on the target's record
   end
-  if not CombatLogGetCurrentEventInfo then return end
-  local handled = pcall(function()                  -- the client may hand add-ons hidden values: then stop using it
-    local _, sub, _, src, _, _, _, dst, _, _, _, _, spell, _, _, amount = CombatLogGetCurrentEventInfo()
-    dst = Key(dst)
-    if sub == "UNIT_DIED" then if dst then mine[dst] = nil end; logWorks = true; return end
-    if src ~= UnitGUID("player") then return end
-    logWorks = true
-    local sp = byName[spell]
-    if not sp then return end
-    if sub == "SPELL_AURA_APPLIED" or sub == "SPELL_AURA_REFRESH" then
-      Applied(dst, sp, sp.stacks and (mine[dst] and mine[dst][sp.key] and mine[dst][sp.key].n or 1) or 1)
-    elseif sub == "SPELL_AURA_APPLIED_DOSE" then Applied(dst, sp, type(amount) == "number" and amount or nil)
-    elseif sub == "SPELL_AURA_REMOVED" then Removed(dst, sp)
-    else return end
-    G.Refresh()
-  end)
-  if not handled then logWorks = false; clog:UnregisterEvent("COMBAT_LOG_EVENT_UNFILTERED") end
+  G.Refresh()
 end)
 table.insert(G.buffChecks, Check)
 if G.AddSwitch then
@@ -196,8 +175,7 @@ end)
 BF.commands = BF.commands or {}
 BF.commands.debuffs = function()
   local guid = Key(UnitGUID("target"))
-  P("Debuffs: target " .. (UnitName("target") or "none") .. (InCombatLockdown() and ", in combat (following your own casts)" or ", out of combat (reading the target)")
-    .. (logWorks and ", combat log in use" or ", using your casts"))
+  P("Debuffs: target " .. (UnitName("target") or "none") .. (InCombatLockdown() and ", in combat (following your own casts)" or ", out of combat (reading the target)"))
   local m = guid and mine[guid] or {}
   for _, sp in ipairs(LIST) do
     local e = m[sp.key]
