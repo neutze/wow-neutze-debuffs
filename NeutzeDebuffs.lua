@@ -56,7 +56,23 @@ local function Dur(key)
 end
 local byName = {}
 for _, sp in ipairs(LIST) do byName[sp.spell] = sp end
+-- In combat the client can hand out the target's GUID as a hidden ("secret") value, and using that as a table key
+-- errors ("cannot be indexed with secret keys", BugSack x311 on 2026-11-30). Then the current target is kept under
+-- one fixed key instead, cleared when you change target.
+local SECRET = "secret-target"
+local probe = {}
+local function Key(guid)
+  if issecretvalue and issecretvalue(guid) then return SECRET end
+  local ok, k = pcall(function()                      -- even comparing a hidden value can error: all inside pcall
+    if guid == nil then return nil end
+    probe[guid] = true; probe[guid] = nil
+    return guid
+  end)
+  if not ok then return SECRET end
+  return k
+end
 local function Applied(guid, sp, stack)
+  guid = Key(guid)
   if not guid then return end
   mine[guid] = mine[guid] or {}
   local e = mine[guid][sp.key] or { n = 0 }
@@ -66,7 +82,7 @@ local function Applied(guid, sp, stack)
   mine[guid][sp.key] = e
   C_Timer.After(Dur(sp.key) + 0.1, function() G.Refresh() end)   -- glow again the moment it runs out
 end
-local function Removed(guid, sp) if guid and mine[guid] then mine[guid][sp.key] = nil end end
+local function Removed(guid, sp) guid = Key(guid); if guid and mine[guid] then mine[guid][sp.key] = nil end end
 
 -- In combat the game does not expose the target's debuffs to add-ons, and trying makes it complain ("not exposed",
 -- Johannes 2026-11-28). So in combat the target is never read: the glow follows your own casts on it (below).
@@ -83,7 +99,7 @@ local function Check()
   local d, keys = DB(), {}
   if not UnitExists("target") or UnitIsDeadOrGhost("target") or not UnitCanAttack("player", "target") then return keys end
   if not Worth(d) then return keys end
-  local guid = UnitGUID("target")
+  local guid = Key(UnitGUID("target"))
   local deb
   if not InCombatLockdown() then
     local ok, got = pcall(TargetDebuffs)
@@ -133,7 +149,8 @@ clog:SetScript("OnEvent", function(_, e, unit, _, spellID)
     if not sp or (logWorks and sp.stacks) then return end
     Applied(UnitGUID("target"), sp)
     if sp.key == "tclap" or sp.key == "demo" then          -- hits everyone around you: the mouseover too
-      if UnitExists("mouseover") and UnitCanAttack("player", "mouseover") then Applied(UnitGUID("mouseover"), sp) end
+      local mo = UnitExists("mouseover") and UnitCanAttack("player", "mouseover") and Key(UnitGUID("mouseover"))
+      if mo and mo ~= SECRET then Applied(mo, sp) end   -- a hidden mouseover GUID would land on the target's record
     end
     G.Refresh()
     return
@@ -141,7 +158,8 @@ clog:SetScript("OnEvent", function(_, e, unit, _, spellID)
   if not CombatLogGetCurrentEventInfo then return end
   local handled = pcall(function()                  -- the client may hand add-ons hidden values: then stop using it
     local _, sub, _, src, _, _, _, dst, _, _, _, _, spell, _, _, amount = CombatLogGetCurrentEventInfo()
-    if sub == "UNIT_DIED" then mine[dst] = nil; logWorks = true; return end
+    dst = Key(dst)
+    if sub == "UNIT_DIED" then if dst then mine[dst] = nil end; logWorks = true; return end
     if src ~= UnitGUID("player") then return end
     logWorks = true
     local sp = byName[spell]
@@ -168,6 +186,7 @@ local ev, queued = CreateFrame("Frame"), false
 ev:RegisterEvent("PLAYER_TARGET_CHANGED"); ev:RegisterEvent("UNIT_AURA")
 ev:SetScript("OnEvent", function(_, e, unit)
   if e == "UNIT_AURA" and unit ~= "target" then return end
+  if e == "PLAYER_TARGET_CHANGED" then mine[SECRET] = nil end   -- the fixed key belonged to the old target
   if queued then return end
   queued = true
   C_Timer.After(0.2, function() queued = false; G.Refresh() end)
@@ -176,7 +195,7 @@ end)
 -- /np debuffs: what Debuffs thinks right now
 BF.commands = BF.commands or {}
 BF.commands.debuffs = function()
-  local guid = UnitGUID("target")
+  local guid = Key(UnitGUID("target"))
   P("Debuffs: target " .. (UnitName("target") or "none") .. (InCombatLockdown() and ", in combat (following your own casts)" or ", out of combat (reading the target)")
     .. (logWorks and ", combat log in use" or ", using your casts"))
   local m = guid and mine[guid] or {}
