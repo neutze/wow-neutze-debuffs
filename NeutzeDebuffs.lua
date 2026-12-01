@@ -1,5 +1,6 @@
--- Neutze's Debuffs (warriors): with Neutze's Glow, Thunder Clap, Sunder Armor and Demoralizing Shout glow golden on
--- your bar when your hostile target doesn't have that debuff (Sunder Armor: fewer than the stacks you set, default 5).
+-- Neutze's Debuffs: with Neutze's Glow, the debuffs you keep on your target glow golden on your bar when your hostile
+-- target doesn't have them. Warriors: Thunder Clap, Sunder Armor (fewer than the stacks you set, default 5) and
+-- Demoralizing Shout; every other class has its own list below (CLASSES), the less common ones off by default.
 -- Only spells you know, only on a living enemy you can attack. Settings for all characters: NeutzePantryDB.debuffs.
 -- The Forever client can hide auras from add-ons in combat. Then it tracks your own casts instead: the combat log
 -- (applied, refreshed, removed, missed) where the client allows it, else your successful casts on the target, each
@@ -7,7 +8,6 @@
 -- Sunder Armor can't be seen that way.
 local BF = NeutzePantry
 if not BF or not BF.Needs or not BF.Needs("Neutze's Debuffs", 2) then return end
-if select(2, UnitClass("player")) ~= "WARRIOR" then return end
 local G = BF.Glow
 if not (G and G.buffChecks) then return end
 local GetSpellInfo = BF.API.GetSpellInfo
@@ -15,29 +15,70 @@ local P = BF.Printer("Neutze's Debuffs")
 local _, ns = ...
 local L = ns.L
 
--- spell: the English name; id: the spell ID, which gives the name in the game's language. The debuff on the target
--- has the spell's name.
-local LIST = {
-  { key = "tclap",  spell = "Thunder Clap",        id = 6343 },
-  { key = "sunder", spell = "Sunder Armor",        id = 7386, stacks = true },
-  { key = "demo",   spell = "Demoralizing Shout",  id = 1160 },
+-- Per class: the debuffs you keep on your target. dur = its time in seconds until one is seen on a target; aoe = it
+-- lands on everyone around you (the mouseover too); off = its box starts off. spell: the English name; id: the spell
+-- ID, which gives the name in the game's language (auraId: the debuff's own, where it has another name). A spell
+-- this character doesn't know never glows.
+local CLASSES = {
+  WARRIOR = {
+    { key = "tclap",  spell = "Thunder Clap", id = 6343,        aura = "thunder clap", dur = 14, aoe = true },
+    { key = "sunder", spell = "Sunder Armor", id = 7386,        aura = "sunder armor", dur = 30, stacks = true },
+    { key = "demo",   spell = "Demoralizing Shout", id = 1160,  aura = "demoralizing shout", dur = 30, aoe = true },
+  },
+  HUNTER = {
+    { key = "mark",    spell = "Hunter's Mark", id = 1130,  aura = "hunter's mark", dur = 120 },
+    { key = "serpent", spell = "Serpent Sting", id = 1978,  aura = "serpent sting", dur = 15, off = true },
+  },
+  SHAMAN = {
+    { key = "flameshock", spell = "Flame Shock", id = 8050, aura = "flame shock", dur = 12, off = true },
+  },
+  DRUID = {
+    { key = "faerie",  spell = "Faerie Fire", id = 770,       aura = "faerie fire", dur = 40 },
+    { key = "roar",    spell = "Demoralizing Roar", id = 99, aura = "demoralizing roar", dur = 30, aoe = true },
+    { key = "moonfire", spell = "Moonfire", id = 8921,         aura = "moonfire", dur = 12, off = true },
+    { key = "swarm",   spell = "Insect Swarm", id = 5570,      aura = "insect swarm", dur = 12, off = true },
+  },
+  PRIEST = {
+    { key = "swp",     spell = "Shadow Word: Pain", id = 589, aura = "shadow word: pain", dur = 18 },
+    { key = "vamp",    spell = "Vampiric Embrace", id = 15286,  aura = "vampiric embrace", dur = 60, off = true },
+  },
+  WARLOCK = {
+    { key = "corruption", spell = "Corruption", id = 172,       aura = "corruption", dur = 18 },
+    { key = "agony",      spell = "Curse of Agony", id = 980,   aura = "curse of agony", dur = 24 },
+    { key = "immolate",   spell = "Immolate", id = 348,         aura = "immolate", dur = 15, off = true },
+    { key = "elements",   spell = "Curse of the Elements", id = 1490, aura = "curse of the elements", dur = 300, off = true },
+  },
+  PALADIN = {
+    { key = "judge",   spell = "Judgement", id = 20271,         aura = "judgement of", dur = 10, off = true },
+  },
+  ROGUE = {
+    { key = "expose",  spell = "Expose Armor", id = 8647,      aura = "expose armor", dur = 30, off = true },
+  },
+  MAGE = {
+    { key = "scorch",  spell = "Scorch", id = 2948,            aura = "fire vulnerability", auraId = 22959, dur = 30, stacks = true, off = true },
+  },
 }
+local LIST = CLASSES[select(2, UnitClass("player"))]
+if not LIST then return end
 -- An English client keeps the English names, so a wrong ID can never break it there; /np debuffs shows where the
 -- ID gives another name.
 local ENGLISH = GetLocale() == "enUS" or GetLocale() == "enGB"
-local function IdName(sp)
-  local ok, n = pcall(GetSpellInfo, sp.id)
+local function IdName(sp, id)
+  local ok, n = pcall(GetSpellInfo, id or sp.id)
   return ok and type(n) == "string" and n ~= "" and n or nil
 end
 for _, sp in ipairs(LIST) do
   sp.name = (not ENGLISH and IdName(sp)) or sp.spell
-  sp.aura = sp.name:lower()
+  if not ENGLISH then   -- the debuff's name in the game's language: the aura's own ID, else the spell's name
+    sp.aura = ((sp.auraId and IdName(sp, sp.auraId)) or sp.name):lower()
+  end
 end
 
 local function DB()
   NeutzePantryDB = NeutzePantryDB or {}
   local d = NeutzePantryDB.debuffs
-  if not d then d = { tclap = true, sunder = true, demo = true, stacks = 5 }; NeutzePantryDB.debuffs = d end
+  if not d then d = { stacks = 5 }; NeutzePantryDB.debuffs = d end
+  for _, sp in ipairs(LIST) do if d[sp.key] == nil then d[sp.key] = not sp.off end end
   return d
 end
 
@@ -63,14 +104,13 @@ end
 -- ---------- our own record, for when the client hides the target's debuffs ----------
 -- mine[guid][key] = { exp = GetTime() when it runs out, n = stacks }. dur[key]: the time seen on a target (account-wide).
 local mine = {}
-local DEFAULT_DUR = { tclap = 14, sunder = 30, demo = 30 }
+local byName, byKey = {}, {}
+for _, sp in ipairs(LIST) do byName[sp.name] = sp; byKey[sp.key] = sp end
 local function Dur(key)
   local d = DB()
   d.dur = d.dur or {}
-  return d.dur[key] or DEFAULT_DUR[key]
+  return d.dur[key] or (byKey[key] and byKey[key].dur) or 30
 end
-local byName = {}
-for _, sp in ipairs(LIST) do byName[sp.name] = sp end
 -- In combat the client can hand out the target's GUID as a hidden ("secret") value, and using that as a table key
 -- errors ("cannot be indexed with secret keys", hundreds of BugSack entries). Then the current target is kept under
 -- one fixed key instead, cleared when you change target.
@@ -163,7 +203,7 @@ clog:SetScript("OnEvent", function(_, e, unit, _, spellID)
   local sp = not BF.Secret(name) and name and byName[name]
   if not sp then return end
   Applied(UnitGUID("target"), sp)
-  if sp.key == "tclap" or sp.key == "demo" then          -- hits everyone around you: the mouseover too
+  if sp.aoe then                                         -- hits everyone around you: the mouseover too
     local mo = UnitExists("mouseover") and UnitCanAttack("player", "mouseover") and Key(UnitGUID("mouseover"))
     if mo and mo ~= SECRET then Applied(mo, sp) end   -- a hidden mouseover GUID would land on the target's record
   end
@@ -206,7 +246,7 @@ BF.commands.debuffs = function()
 end
 
 -- ---------- options page ----------
-local SEC = { group = "selfbuffs", display = 9, order = 99, page = L["Debuffs"], title = L["Debuffs on your target (warriors)"] }
+local SEC = { group = "selfbuffs", display = 9, order = 99, page = L["Debuffs"], title = L["Debuffs on your target"] }
 SEC.custom = function(p, h)
   local d = DB()
   local intro = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

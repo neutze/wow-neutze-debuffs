@@ -13,7 +13,7 @@ if locale == "deDE" then
   L["  glowing now: %s"] = "  leuchtet jetzt: %s"
   L["nothing"] = "nichts"
   L["Debuffs"] = "Debuffs"
-  L["Debuffs on your target (warriors)"] = "Debuffs auf deinem Ziel (Krieger)"
+  L["Debuffs on your target"] = "Debuffs auf deinem Ziel"
   L["Glow golden on the spell (on your bar or in a macro of yours) when your enemy target doesn't have it:"] =
     "Golden auf dem Zauber leuchten (auf deiner Leiste oder in einem eigenen Makro), wenn dein feindliches Ziel ihn nicht hat:"
   L["%s: until it has"] = "%s: bis es hat"
