@@ -1,0 +1,12 @@
+# Neutze's Debuffs: built by .github/workflows/release.yml (BigWigsMods packager).
+package-as: NeutzeDebuffs
+
+ignore:
+  - README.md
+  - .github
+  - art
+  - screenshots
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown

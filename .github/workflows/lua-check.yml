@@ -1,0 +1,20 @@
+# Lua check: runs luacheck (settings in .luacheckrc) on every pull request and every push to main.
+# It is the gate before merging; the in-game /reload test stays the check before a release.
+name: Lua check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: lunarmodules/luacheck@v1
+        with:
+          args: . --no-color
