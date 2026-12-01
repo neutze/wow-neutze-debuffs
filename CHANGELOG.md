@@ -1,6 +1,7 @@
 # Changelog
 
 ## v0.1.1 — 2026-12-01
+- Fixed: no Lua error when the game still hides a debuff on your target just as a fight ends.
 - Fixed: code comments cleaned up; nothing changes in the game.
 
 ## v0.1.0 — 2026-11-30

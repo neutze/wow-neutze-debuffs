@@ -106,14 +106,16 @@ local function Check()
     if ok and got then
       deb = got
       d.dur = d.dur or {}
-      for i = 1, 40 do
-        local a = C_UnitAuras and C_UnitAuras.GetDebuffDataByIndex and C_UnitAuras.GetDebuffDataByIndex("target", i)
-        if not a then break end
-        local sp = byName[a.name]
-        if sp and a.duration and a.duration > 0 and (a.sourceUnit == "player" or a.isFromPlayerOrPlayerPet) then
-          d.dur[sp.key] = a.duration
+      pcall(function()                       -- the game can still hide a debuff just as a fight ends
+        for i = 1, 40 do
+          local a = C_UnitAuras and C_UnitAuras.GetDebuffDataByIndex and C_UnitAuras.GetDebuffDataByIndex("target", i)
+          if not a then break end
+          local sp = byName[a.name]
+          if sp and a.duration and a.duration > 0 and (a.sourceUnit == "player" or a.isFromPlayerOrPlayerPet) then
+            d.dur[sp.key] = a.duration
+          end
         end
-      end
+      end)
     end
   end
   if not deb then                                        -- in combat (or unreadable): our own record of this target
