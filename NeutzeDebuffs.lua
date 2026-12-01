@@ -12,12 +12,27 @@ local G = BF.Glow
 if not (G and G.buffChecks) then return end
 local GetSpellInfo = BF.API.GetSpellInfo
 local P = BF.Printer("Neutze's Debuffs")
+local _, ns = ...
+local L = ns.L
 
+-- spell: the English name; id: the spell ID, which gives the name in the game's language. The debuff on the target
+-- has the spell's name.
 local LIST = {
-  { key = "tclap",  spell = "Thunder Clap",        aura = "thunder clap" },
-  { key = "sunder", spell = "Sunder Armor",        aura = "sunder armor", stacks = true },
-  { key = "demo",   spell = "Demoralizing Shout",  aura = "demoralizing shout" },
+  { key = "tclap",  spell = "Thunder Clap",        id = 6343 },
+  { key = "sunder", spell = "Sunder Armor",        id = 7386, stacks = true },
+  { key = "demo",   spell = "Demoralizing Shout",  id = 1160 },
 }
+-- An English client keeps the English names, so a wrong ID can never break it there; /np debuffs shows where the
+-- ID gives another name.
+local ENGLISH = GetLocale() == "enUS" or GetLocale() == "enGB"
+local function IdName(sp)
+  local ok, n = pcall(GetSpellInfo, sp.id)
+  return ok and type(n) == "string" and n ~= "" and n or nil
+end
+for _, sp in ipairs(LIST) do
+  sp.name = (not ENGLISH and IdName(sp)) or sp.spell
+  sp.aura = sp.name:lower()
+end
 
 local function DB()
   NeutzePantryDB = NeutzePantryDB or {}
@@ -55,7 +70,7 @@ local function Dur(key)
   return d.dur[key] or DEFAULT_DUR[key]
 end
 local byName = {}
-for _, sp in ipairs(LIST) do byName[sp.spell] = sp end
+for _, sp in ipairs(LIST) do byName[sp.name] = sp end
 -- In combat the client can hand out the target's GUID as a hidden ("secret") value, and using that as a table key
 -- errors ("cannot be indexed with secret keys", hundreds of BugSack entries). Then the current target is kept under
 -- one fixed key instead, cleared when you change target.
@@ -127,9 +142,9 @@ local function Check()
     end
   end
   for _, s in ipairs(LIST) do
-    if d[s.key] and GetSpellInfo(s.spell) then
+    if d[s.key] and GetSpellInfo(s.name) then
       local have = deb[s.aura] or 0
-      if have == 0 or (s.stacks and have < (d.stacks or 5)) then keys[#keys + 1] = "spell:" .. s.spell:lower() end
+      if have == 0 or (s.stacks and have < (d.stacks or 5)) then keys[#keys + 1] = "spell:" .. s.aura end
     end
   end
   return keys
@@ -157,7 +172,7 @@ end)
 table.insert(G.buffChecks, Check)
 if G.AddSwitch then
   for i, sp in ipairs(LIST) do
-    G.AddSwitch({ label = sp.spell, group = "class", order = 30 + i,
+    G.AddSwitch({ label = sp.name, group = "class", order = 30 + i,
       get = function() return DB()[sp.key] end, set = function(v) DB()[sp.key] = v end })
   end
 end
@@ -177,25 +192,27 @@ end)
 BF.commands = BF.commands or {}
 BF.commands.debuffs = function()
   local guid = Key(UnitGUID("target"))
-  P("Debuffs: target " .. (UnitName("target") or "none") .. (InCombatLockdown() and ", in combat (following your own casts)" or ", out of combat (reading the target)"))
+  P((InCombatLockdown() and L["Debuffs: target %s, in combat (following your own casts)"] or L["Debuffs: target %s, out of combat (reading the target)"]):format(UnitName("target") or L["none"]))
   local m = guid and mine[guid] or {}
   for _, sp in ipairs(LIST) do
     local e = m[sp.key]
-    P(string.format("  %s: %s, known %s, glow %s", sp.spell, e and GetTime() < e.exp and string.format("%d stack(s), %.0fs left", e.n, e.exp - GetTime()) or "not recorded",
-      GetSpellInfo(sp.spell) and "yes" or "no", DB()[sp.key] and "on" or "off"))
+    local idName = IdName(sp)
+    local check = (idName and idName ~= sp.name) and (" |cffff5555(" .. sp.id .. " is " .. idName .. ")|r") or ""
+    P(string.format("  %s: %s, known %s, glow %s%s", sp.name, e and GetTime() < e.exp and string.format("%d stack(s), %.0fs left", e.n, e.exp - GetTime()) or "not recorded",
+      GetSpellInfo(sp.name) and "yes" or "no", DB()[sp.key] and "on" or "off", check))
   end
   local keys = Check()
-  P("  glowing now: " .. (#keys > 0 and table.concat(keys, ", ") or "nothing"))
+  P(L["  glowing now: %s"]:format(#keys > 0 and table.concat(keys, ", ") or L["nothing"]))
 end
 
 -- ---------- options page ----------
-local SEC = { group = "selfbuffs", display = 9, order = 99, page = "Debuffs", title = "Debuffs on your target (warriors)" }
+local SEC = { group = "selfbuffs", display = 9, order = 99, page = L["Debuffs"], title = L["Debuffs on your target (warriors)"] }
 SEC.custom = function(p, h)
   local d = DB()
   local intro = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   intro:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -6)
   intro:SetWidth(BF.CONTENT_W()); intro:SetJustifyH("LEFT")
-  intro:SetText("Glow golden on the spell (on your bar or in a macro of yours) when your enemy target doesn't have it:")
+  intro:SetText(L["Glow golden on the spell (on your bar or in a macro of yours) when your enemy target doesn't have it:"])
   local prev = intro
   for _, s in ipairs(LIST) do
     local cb = CreateFrame("CheckButton", nil, p, "UICheckButtonTemplate")
@@ -204,7 +221,7 @@ SEC.custom = function(p, h)
     cb:SetChecked(d[s.key])
     cb:SetScript("OnClick", function(self) d[s.key] = self:GetChecked() and true or false; G.Refresh() end)
     local fs = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    fs:SetPoint("LEFT", cb, "RIGHT", 2, 0); fs:SetText(s.spell .. (s.stacks and ": until it has" or ""))
+    fs:SetPoint("LEFT", cb, "RIGHT", 2, 0); fs:SetText(s.stacks and L["%s: until it has"]:format(s.name) or s.name)
     if BF.Native then BF.Native(cb, fs) end
     if s.stacks then
       local box = CreateFrame("EditBox", nil, p, "InputBoxTemplate")
@@ -214,7 +231,7 @@ SEC.custom = function(p, h)
       box:SetScript("OnEnterPressed", function(e) apply(e); e:ClearFocus() end)
       box:SetScript("OnEditFocusLost", apply)
       local m = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-      m:SetPoint("LEFT", box, "RIGHT", 4, 0); m:SetText("stacks")
+      m:SetPoint("LEFT", box, "RIGHT", 4, 0); m:SetText(L["stacks"])
     end
     prev = cb
   end
@@ -224,7 +241,7 @@ SEC.custom = function(p, h)
   ecb:SetChecked(d.targets ~= "all")
   ecb:SetScript("OnClick", function(self) d.targets = self:GetChecked() and "elite" or "all"; G.Refresh() end)
   local efs = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  efs:SetPoint("LEFT", ecb, "RIGHT", 2, 0); efs:SetText("Only on elites, bosses and players (off: on every enemy)")
+  efs:SetPoint("LEFT", ecb, "RIGHT", 2, 0); efs:SetText(L["Only on elites, bosses and players (off: on every enemy)"])
   if BF.Native then BF.Native(ecb, efs) end
   prev = ecb
   SEC.height = 60 + #LIST * 26

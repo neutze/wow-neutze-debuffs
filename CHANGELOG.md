@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.0 — 2026-12-01
+- New: menus, buttons and chat messages in German on a German client; every other language shows English. The texts sit in `Locales.lua`, so another language is one more block there.
+- New: debuffs are found by spell ID, so they work in every language; `/np debuffs` marks in red any ID whose name differs.
+
 ## v0.1.1 — 2026-12-01
 - Fixed: no Lua error when the game still hides a debuff on your target just as a fight ends.
 - Fixed: code comments cleaned up; nothing changes in the game.
