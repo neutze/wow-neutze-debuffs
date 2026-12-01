@@ -1,6 +1,6 @@
 # Neutze's Debuffs
 
-Warriors: Thunder Clap, Sunder Armor (until 5 stacks) and Demoralizing Shout glow golden on your bar when your enemy target doesn't have them. Needs Neutze's Core and Glow. /np
+The debuffs you keep on your enemy target glow golden on your bar when it doesn't have them. Warriors: Thunder Clap, Sunder Armor (until 5 stacks) and Demoralizing Shout. Hunters: Hunter's Mark. Druids: Faerie Fire, Demoralizing Roar. Priests: Shadow Word: Pain. Warlocks: Corruption, Curse of Agony. More per class with their boxes off by default (Serpent Sting, Flame Shock, Moonfire, Insect Swarm, Vampiric Embrace, Immolate, Curse of the Elements, Judgement, Expose Armor, Scorch stacks). Tested on Warrior, Hunter and Shaman so far; feedback from other classes welcome. Needs Neutze's Core and Glow. /np
 
 By default only on elites, bosses and players; one switch turns it on for every enemy. The number of Sunder Armor stacks can be set. When the game hides the target's debuffs in combat, it follows your own casts on that target instead. `/np debuffs` shows what it sees right now.
 
