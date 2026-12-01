@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- New: every class. Hunters: Hunter's Mark (Serpent Sting off by default). Druids: Faerie Fire and Demoralizing Roar (Moonfire, Insect Swarm off). Priests: Shadow Word: Pain (Vampiric Embrace off). Warlocks: Corruption and Curse of Agony (Immolate, Curse of the Elements off). Off by default: shaman Flame Shock, paladin Judgement, rogue Expose Armor, mage Fire Vulnerability (Scorch stacks). Tested in the game on Warrior, Hunter and Shaman only so far; please report anything odd on the other classes.
+
 ## v0.1.1 — 2026-12-01
 - Fixed: no Lua error when the game still hides a debuff on your target just as a fight ends.
 - Fixed: code comments cleaned up; nothing changes in the game.
