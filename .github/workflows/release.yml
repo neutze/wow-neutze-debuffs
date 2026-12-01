@@ -1,0 +1,26 @@
+name: Release
+
+# Pushing a tag like v0.1.1 builds this add-on's zip and attaches it to the GitHub release. Nothing more.
+#
+# CurseForge: every public Neutze add-on ships in one CurseForge project, Neutze's Pantry (1834708).
+# wow-neutze-pantry's release pulls this repo's latest tag into its zip, so this workflow never uploads
+# to CurseForge and needs no CurseForge secret. `curseforge release` tags this repo before Pantry.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Pinned: v2.7.0 is the first packager that knows WoW Forever (Interface 16xxx).
+      - uses: BigWigsMods/packager@v2.7.0
